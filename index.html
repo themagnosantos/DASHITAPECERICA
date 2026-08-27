@@ -1,690 +1,983 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard PAEET - Gestão e Monitoramento Escolar</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- SheetJS (XLSX Reader) -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        .glass-card {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(226, 232, 240, 0.8);
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel PAEET — Monitoramento por Escola</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *{font-family:'Inter',ui-sans-serif,system-ui,sans-serif;}
+  /* Drag-over state */
+  .dz-active{border-color:#6366f1!important;background:#eef2ff!important;}
+  /* Card hover */
+  .kpi-card{transition:transform .2s ease,box-shadow .2s ease;}
+  .kpi-card:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(0,0,0,.1);}
+  /* Animations */
+  @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes popIn{from{opacity:0;transform:scale(.88) translateY(30px)}to{opacity:1;transform:scale(1) translateY(0)}}
+  @keyframes fall{from{opacity:1;transform:translateY(-10px) rotate(0deg)}to{opacity:0;transform:translateY(110vh) rotate(720deg)}}
+  .anim-fade{animation:fadeUp .5s ease both;}
+  .anim-pop{animation:popIn .4s cubic-bezier(.34,1.56,.64,1) both;}
+  .confetti-p{position:fixed;pointer-events:none;z-index:9999;border-radius:3px;animation:fall var(--dur,3s) ease-in var(--del,0s) both;}
+  /* Table row hover */
+  .trow:hover td{background:#f8fafc;}
+  /* Progress bar */
+  .prog-bar{transition:width .8s ease;}
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:5px;height:5px}
+  ::-webkit-scrollbar-track{background:#f1f5f9}
+  ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px}
+</style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
+<body class="bg-slate-50 min-h-screen">
 
-    <!-- Header Section -->
-    <header class="bg-indigo-900 text-white shadow-lg border-b border-indigo-800 sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
-            <div class="flex items-center space-x-3">
-                <div class="p-2.5 bg-indigo-700/60 rounded-xl border border-indigo-500/30">
-                    <i data-lucide="layout-dashboard" class="w-7 h-7 text-indigo-200"></i>
-                </div>
-                <div>
-                    <h1 class="text-xl font-bold tracking-tight">PAEET - Painel de Monitoramento Escolar</h1>
-                    <p class="text-xs text-indigo-300">Programa de Acompanhamento das Escolas de Ensino Técnico - URE ITS</p>
-                </div>
-            </div>
-            
-            <div id="fileUploadContainer" class="flex items-center gap-3">
-                <label for="fileInput" class="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 shadow-md hover:shadow-lg">
-                    <i data-lucide="file-up" class="w-4 h-4"></i>
-                    <span>Carregar Planilha (.xlsx)</span>
-                    <input type="file" id="fileInput" accept=".xlsx, .xls" class="hidden">
-                </label>
-                <button id="resetBtn" class="hidden bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Resetar
-                </button>
-            </div>
+<!-- ═══════════════════════════════════════════════
+     TELA DE UPLOAD
+═══════════════════════════════════════════════ -->
+<div id="upload-screen" class="min-h-screen flex flex-col items-center justify-center p-6 bg-gradient-to-br from-slate-50 via-indigo-50 to-slate-100">
+
+  <div class="text-center mb-8 anim-fade">
+    <div class="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-indigo-600 shadow-2xl mb-5">
+      <svg class="w-10 h-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+      </svg>
+    </div>
+    <h1 class="text-4xl font-black text-slate-800 tracking-tight">Painel PAEET</h1>
+    <p class="text-slate-500 mt-1.5 text-base font-medium">Monitoramento Dinâmico por Escola</p>
+    <div class="flex items-center justify-center gap-2 mt-2.5">
+      <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+      <span class="text-xs text-slate-400 font-semibold uppercase tracking-widest">Educação Profissional Paulista · SEDUC-SP</span>
+      <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-lg anim-fade" style="animation-delay:.12s">
+    <!-- Drop Zone -->
+    <div id="drop-zone"
+      class="border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center cursor-pointer transition-all duration-200 hover:border-indigo-300 hover:bg-indigo-50/40"
+      onclick="document.getElementById('file-inp').click()"
+      ondragover="dzEvt(event,'over')" ondragleave="dzEvt(event,'leave')" ondrop="dzEvt(event,'drop')">
+      <div class="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <svg class="w-8 h-8 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+        </svg>
+      </div>
+      <p class="font-bold text-slate-700 text-lg mb-1">Arraste a planilha aqui</p>
+      <p class="text-slate-400 text-sm mb-5">ou clique para selecionar o arquivo</p>
+      <button type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition-colors shadow-md shadow-indigo-200">
+        📂 Selecionar Arquivo Excel
+      </button>
+      <p class="text-xs text-slate-300 mt-4">Suporta .xlsx · .xls · Aba "Consolidado"</p>
+    </div>
+    <input type="file" id="file-inp" accept=".xlsx,.xls" class="hidden" onchange="onFilePick(event)">
+
+    <!-- URE-ITS Reference Panel -->
+    <div class="mt-6 bg-gradient-to-br from-indigo-50 to-slate-50 rounded-2xl p-5 border border-indigo-100">
+      <p class="text-xs font-black text-slate-600 uppercase tracking-widest mb-3">📊 Médias de Referência — URE-ITS (Itapecerica da Serra)</p>
+      <div class="grid grid-cols-2 gap-y-2.5 gap-x-6">
+        <div class="flex justify-between text-xs text-slate-500">Prova Paulista 1B<span class="font-black text-indigo-600">70,01%</span></div>
+        <div class="flex justify-between text-xs text-slate-500">Prova Paulista 2B<span class="font-black text-indigo-600">69,99%</span></div>
+        <div class="flex justify-between text-xs text-slate-500">Realiz. Quizzes<span class="font-black text-indigo-600">55,92%</span></div>
+        <div class="flex justify-between text-xs text-slate-500">Acertos Quizzes<span class="font-black text-indigo-600">62,24%</span></div>
+        <div class="flex justify-between text-xs text-slate-500">% Correção<span class="font-black text-indigo-600">79,22%</span></div>
+        <div class="flex justify-between text-xs text-slate-500">Nota Média Ativ.<span class="font-black text-indigo-600">6,83</span></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="mt-5 text-xs text-slate-400 anim-fade" style="animation-delay:.22s">
+    🔒 100% no navegador · Nenhum dado é enviado a servidores externos
+  </p>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     DASHBOARD
+═══════════════════════════════════════════════ -->
+<div id="dash-screen" class="hidden min-h-screen">
+
+  <!-- ── TOP BAR ── -->
+  <header class="sticky top-0 z-40 bg-slate-900 shadow-2xl">
+    <div class="max-w-screen-xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 bg-indigo-500 rounded-xl flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
         </div>
-    </header>
-
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-
-        <!-- Initial Upload Drop Area (Visible when no file is loaded) -->
-        <div id="dropZone" class="border-2 border-dashed border-indigo-300 rounded-2xl p-12 text-center bg-indigo-50/50 hover:bg-indigo-50 transition cursor-pointer max-w-2xl mx-auto my-12">
-            <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i data-lucide="upload-cloud" class="w-8 h-8"></i>
-            </div>
-            <h3 class="text-lg font-semibold text-slate-800">Arraste a Planilha PAEET aqui ou clique para selecionar</h3>
-            <p class="text-sm text-slate-500 mt-2">Suporta o arquivo consolidado da sua escola (.xlsx / .xls)</p>
-            <p class="text-xs text-indigo-600 font-medium mt-4 bg-indigo-100/60 py-1 px-3 rounded-full inline-block">
-                Exemplo: MATILDE MARIA CREMM - PAEET
-            </p>
+        <div class="min-w-0">
+          <p class="text-white font-black text-sm leading-tight">Painel PAEET</p>
+          <p id="hdr-sub" class="text-slate-400 text-xs truncate">Monitoramento por Escola</p>
         </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="hdr-badge" class="hidden bg-indigo-500/80 text-white text-xs font-bold px-3 py-1 rounded-full"></span>
+        <button onclick="resetApp()" class="flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          Nova Planilha
+        </button>
+      </div>
+    </div>
+  </header>
 
-        <!-- Dashboard Body (Hidden until file is loaded) -->
-        <div id="dashboardContent" class="hidden space-y-8">
+  <!-- ── FILTROS ── -->
+  <div class="bg-white border-b border-slate-100 shadow-sm">
+    <div class="max-w-screen-xl mx-auto px-5 py-3 flex flex-wrap items-center gap-2">
+      <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+      </svg>
+      <select id="f-turma" onchange="applyFil()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300">
+        <option value="">🏫 Todas as Turmas</option>
+      </select>
+      <select id="f-prof" onchange="applyFil()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300">
+        <option value="">👤 Todos os Docentes</option>
+      </select>
+      <select id="f-disc" onchange="applyFil()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300">
+        <option value="">📚 Todas as Disciplinas</option>
+      </select>
+      <div class="flex-1 min-w-40">
+        <input id="f-q" type="text" placeholder="🔍 Buscar na tabela..." oninput="applyFil()"
+          class="w-full text-xs border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300">
+      </div>
+      <button onclick="clearFil()" class="text-xs text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 px-2.5 py-1.5 rounded-lg transition-colors">✕ Limpar</button>
+      <span id="f-cnt" class="text-xs text-slate-400 font-medium ml-auto"></span>
+    </div>
+  </div>
 
-            <!-- School & Global Filter Bar -->
-            <div class="glass-card rounded-xl p-5 shadow-sm space-y-4">
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-                    <div>
-                        <span class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Unidade Escolar</span>
-                        <h2 id="schoolTitle" class="text-2xl font-bold text-slate-900">Escola Não Identificada</h2>
-                        <p id="courseTitle" class="text-sm text-slate-500 font-medium"></p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span> Dados Carregados
-                        </span>
-                    </div>
-                </div>
+  <!-- ── CONTEÚDO PRINCIPAL ── -->
+  <main class="max-w-screen-xl mx-auto px-5 py-6 space-y-5">
 
-                <!-- Filters -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Filtrar por Turma</label>
-                        <select id="filterTurma" class="w-full bg-white border border-slate-300 rounded-lg text-sm px-3 py-2 text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                            <option value="ALL">Todas as Turmas</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Filtrar por Professor</label>
-                        <select id="filterProfessor" class="w-full bg-white border border-slate-300 rounded-lg text-sm px-3 py-2 text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                            <option value="ALL">Todos os Professores</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Filtrar por Disciplina</label>
-                        <select id="filterDisciplina" class="w-full bg-white border border-slate-300 rounded-lg text-sm px-3 py-2 text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                            <option value="ALL">Todas as Disciplinas</option>
-                        </select>
-                    </div>
-                    <div class="flex items-end">
-                        <button id="clearFiltersBtn" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-lg transition flex items-center justify-center gap-1">
-                            <i data-lucide="x-circle" class="w-4 h-4"></i> Limpar Filtros
-                        </button>
-                    </div>
-                </div>
-            </div>
+    <!-- ── KPI CARDS ── -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
 
-            <!-- KPI Cards Grid -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                
-                <!-- KPI 1: Matrículas e Assiduidade -->
-                <div class="glass-card rounded-xl p-5 shadow-sm border-l-4 border-indigo-600">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold uppercase text-slate-500">Matrículas & Frequência</span>
-                        <div class="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
-                            <i data-lucide="users" class="w-5 h-5"></i>
-                        </div>
-                    </div>
-                    <div class="mt-3">
-                        <div class="text-2xl font-bold text-slate-900" id="kpiMatriculas">-</div>
-                        <div class="text-xs text-slate-500 mt-1 flex items-center justify-between">
-                            <span>Freq. Média:</span>
-                            <span id="kpiFreqMedia" class="font-bold text-indigo-700">-</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KPI 2: Alunos em Risco -->
-                <div class="glass-card rounded-xl p-5 shadow-sm border-l-4 border-amber-500">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold uppercase text-slate-500">Risco de Frequência</span>
-                        <div class="p-2 bg-amber-50 text-amber-600 rounded-lg">
-                            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
-                        </div>
-                    </div>
-                    <div class="mt-3">
-                        <div class="text-2xl font-bold text-amber-600" id="kpiAlunosRisco">-</div>
-                        <div class="text-xs text-slate-500 mt-1">
-                            Alunos com risco de falta nas turmas
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KPI 3: Desempenho Prova Paulista -->
-                <div class="glass-card rounded-xl p-5 shadow-sm border-l-4 border-blue-600">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold uppercase text-slate-500">Prova Paulista</span>
-                        <div class="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                            <i data-lucide="file-check" class="w-5 h-5"></i>
-                        </div>
-                    </div>
-                    <div class="mt-3">
-                        <div class="text-2xl font-bold text-slate-900" id="kpiProvaPaulista2B">-</div>
-                        <div class="text-xs text-slate-500 mt-1 flex items-center justify-between">
-                            <span>1º Bim: <b id="kpiProvaPaulista1B" class="text-slate-700">-</b></span>
-                            <span id="kpiEvolucaoPP" class="font-semibold text-xs">-</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KPI 4: Plataforma CMSP & Quizzes -->
-                <div class="glass-card rounded-xl p-5 shadow-sm border-l-4 border-emerald-600">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold uppercase text-slate-500">Engajamento Quizzes</span>
-                        <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
-                            <i data-lucide="sparkles" class="w-5 h-5"></i>
-                        </div>
-                    </div>
-                    <div class="mt-3">
-                        <div class="text-2xl font-bold text-emerald-700" id="kpiRealizacaoQuizzes">-</div>
-                        <div class="text-xs text-slate-500 mt-1 flex items-center justify-between">
-                            <span>Acertos: <b id="kpiAcertosQuizzes" class="text-slate-700">-</b></span>
-                            <span>Correção: <b id="kpiCorrecao" class="text-slate-700">-</b></span>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- Charts Section -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                
-                <!-- Chart 1: Prova Paulista por Disciplina -->
-                <div class="glass-card rounded-xl p-6 shadow-sm space-y-4">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
-                            <i data-lucide="bar-chart-3" class="w-5 h-5 text-indigo-600"></i>
-                            Prova Paulista: Comparativo 1º vs 2º Bimestre
-                        </h3>
-                    </div>
-                    <div class="relative h-72">
-                        <canvas id="chartProvaPaulista"></canvas>
-                    </div>
-                </div>
-
-                <!-- Chart 2: CMSP Quizzes & Notas de Atividades -->
-                <div class="glass-card rounded-xl p-6 shadow-sm space-y-4">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
-                            <i data-lucide="pie-chart" class="w-5 h-5 text-indigo-600"></i>
-                            Engajamento em Quizzes & Nota Média
-                        </h3>
-                    </div>
-                    <div class="relative h-72">
-                        <canvas id="chartQuizzes"></canvas>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- Estágios & Metas PAEET Highlight -->
-            <div class="glass-card rounded-xl p-6 shadow-sm border border-indigo-100 bg-gradient-to-br from-white to-indigo-50/30">
-                <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-4">
-                    <div>
-                        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                            <i data-lucide="award" class="w-5 h-5 text-amber-500"></i>
-                            Monitoramento de Estágios & Metas PAEET
-                        </h3>
-                        <p class="text-xs text-slate-500">Indicadores de inserção no mercado de trabalho e cumprimento das metas Ouro/Diamante</p>
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                    <div class="p-4 bg-white rounded-lg border border-slate-200">
-                        <span class="text-xs font-medium text-slate-500 block">Estagiando (1º Semestre)</span>
-                        <span id="kpiEstagio1S" class="text-xl font-bold text-slate-800">0</span>
-                    </div>
-                    <div class="p-4 bg-white rounded-lg border border-slate-200">
-                        <span class="text-xs font-medium text-slate-500 block">Estagiando (2º Semestre)</span>
-                        <span id="kpiEstagio2S" class="text-xl font-bold text-slate-800">0</span>
-                    </div>
-                    <div class="p-4 bg-amber-50 border border-amber-200 rounded-lg">
-                        <span class="text-xs font-medium text-amber-800 block">Meta Estágio Ouro</span>
-                        <span id="kpiMetaOuro" class="text-xl font-bold text-amber-700">-</span>
-                    </div>
-                    <div class="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
-                        <span class="text-xs font-medium text-indigo-800 block">Meta Estágio Diamante</span>
-                        <span id="kpiMetaDiamante" class="text-xl font-bold text-indigo-700">-</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Detailed Interactive Data Table -->
-            <div class="glass-card rounded-xl p-6 shadow-sm space-y-4">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                        <i data-lucide="table" class="w-5 h-5 text-indigo-600"></i>
-                        Detalhamento das Disciplinas e Indicadores
-                    </h3>
-                    <input type="text" id="tableSearch" placeholder="Buscar por disciplina ou professor..." class="bg-white border border-slate-300 rounded-lg text-xs px-3 py-2 w-full sm:w-64 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                </div>
-
-                <div class="overflow-x-auto rounded-lg border border-slate-200">
-                    <table class="w-full text-left text-xs text-slate-700">
-                        <thead class="bg-slate-100 text-slate-700 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-200">
-                            <tr>
-                                <th class="p-3">Turma</th>
-                                <th class="p-3">Disciplina</th>
-                                <th class="p-3">Docente</th>
-                                <th class="p-3 text-center">Matrículas</th>
-                                <th class="p-3 text-center">Freq. %</th>
-                                <th class="p-3 text-center">Risco Falta</th>
-                                <th class="p-3 text-center">Prov. Paul. 1B</th>
-                                <th class="p-3 text-center">Prov. Paul. 2B</th>
-                                <th class="p-3 text-center">Realiz. Quizzes</th>
-                                <th class="p-3 text-center">Acerto Quizzes</th>
-                                <th class="p-3 text-center">Nota Atividades</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tableBody" class="divide-y divide-slate-200 bg-white">
-                            <!-- Rows inserted dynamically -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
+      <!-- Card 1: Matrículas & Assiduidade -->
+      <div class="kpi-card bg-white rounded-2xl p-5 shadow-sm border border-slate-100 anim-fade" style="animation-delay:.05s">
+        <div class="flex justify-between items-start mb-4">
+          <div class="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center">
+            <svg class="w-5 h-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+          </div>
+          <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">ALUNOS</span>
         </div>
-    </main>
+        <p class="text-xs text-slate-400 font-semibold mb-0.5">Total de Matrículas</p>
+        <p id="k-mat" class="text-3xl font-black text-slate-800">—</p>
+        <div class="mt-3 flex items-center gap-2">
+          <div class="flex-1 bg-slate-100 rounded-full h-1.5">
+            <div id="k-freq-bar" class="bg-indigo-500 h-1.5 rounded-full prog-bar" style="width:0%"></div>
+          </div>
+          <span id="k-freq" class="text-sm font-bold text-slate-700 w-14 text-right">—</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">frequência média</p>
+      </div>
 
-    <script>
-        // Global Data Store
-        let rawData = [];
-        let filteredData = [];
-        let chart1Instance = null;
-        let chart2Instance = null;
+      <!-- Card 2: Alerta de Risco -->
+      <div class="kpi-card bg-white rounded-2xl p-5 shadow-sm border border-slate-100 anim-fade" style="animation-delay:.1s">
+        <div class="flex justify-between items-start mb-4">
+          <div class="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center">
+            <svg class="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            </svg>
+          </div>
+          <span class="text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full">RISCO</span>
+        </div>
+        <p class="text-xs text-slate-400 font-semibold mb-0.5">Alunos em Risco de Reprovação</p>
+        <p id="k-risco" class="text-3xl font-black text-amber-500">—</p>
+        <p class="text-xs text-slate-400 mt-2">por baixa frequência · por turma</p>
+      </div>
 
-        // Initialize Lucide Icons
-        lucide.createIcons();
+      <!-- Card 3: Evolução Prova Paulista -->
+      <div class="kpi-card bg-white rounded-2xl p-5 shadow-sm border border-slate-100 anim-fade" style="animation-delay:.15s">
+        <div class="flex justify-between items-start mb-4">
+          <div class="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center">
+            <svg class="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">PROVA PAULISTA</span>
+        </div>
+        <p class="text-xs text-slate-400 font-semibold mb-2">Evolução por Bimestre</p>
+        <div class="flex items-end gap-2.5">
+          <div class="text-center">
+            <p class="text-xs text-slate-400 mb-0.5">1º Bim</p>
+            <p id="k-pp1" class="text-xl font-black text-slate-700">—</p>
+          </div>
+          <p id="k-pp-arrow" class="text-xl font-black text-slate-300 mb-0.5">→</p>
+          <div class="text-center">
+            <p class="text-xs text-slate-400 mb-0.5">2º Bim</p>
+            <p id="k-pp2" class="text-xl font-black text-slate-700">—</p>
+          </div>
+        </div>
+        <p id="k-pp-diff" class="text-xs mt-2 font-semibold text-slate-400">—</p>
+      </div>
 
-        // DOM Elements
-        const fileInput = document.getElementById('fileInput');
-        const dropZone = document.getElementById('dropZone');
-        const dashboardContent = document.getElementById('dashboardContent');
-        const resetBtn = document.getElementById('resetBtn');
+      <!-- Card 4: Engajamento Digital CMSP -->
+      <div class="kpi-card bg-white rounded-2xl p-5 shadow-sm border border-slate-100 anim-fade" style="animation-delay:.2s">
+        <div class="flex justify-between items-start mb-4">
+          <div class="w-10 h-10 bg-violet-50 rounded-xl flex items-center justify-center">
+            <svg class="w-5 h-5 text-violet-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+            </svg>
+          </div>
+          <span class="text-xs font-bold text-violet-600 bg-violet-50 px-2.5 py-0.5 rounded-full">CMSP</span>
+        </div>
+        <p class="text-xs text-slate-400 font-semibold mb-2">Engajamento Digital</p>
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs"><span class="text-slate-500">Realização Quizzes</span><span id="k-qr" class="font-bold text-violet-600">—</span></div>
+          <div class="flex justify-between text-xs"><span class="text-slate-500">Acertos Quizzes</span><span id="k-qa" class="font-bold text-violet-600">—</span></div>
+          <div class="flex justify-between text-xs"><span class="text-slate-500">% Correção</span><span id="k-co" class="font-bold text-violet-600">—</span></div>
+          <div class="flex justify-between text-xs border-t border-slate-100 pt-1.5">
+            <span class="text-slate-600 font-semibold">Nota Média</span>
+            <span id="k-nota" class="font-black text-slate-700 text-sm">—</span>
+          </div>
+        </div>
+      </div>
 
-        // Filters DOM
-        const filterTurma = document.getElementById('filterTurma');
-        const filterProfessor = document.getElementById('filterProfessor');
-        const filterDisciplina = document.getElementById('filterDisciplina');
-        const clearFiltersBtn = document.getElementById('clearFiltersBtn');
-        const tableSearch = document.getElementById('tableSearch');
+      <!-- Card 5: Estágios & Metas PAEET -->
+      <div class="kpi-card bg-white rounded-2xl p-5 shadow-sm border border-slate-100 anim-fade" style="animation-delay:.25s">
+        <div class="flex justify-between items-start mb-4">
+          <div class="w-10 h-10 bg-sky-50 rounded-xl flex items-center justify-center">
+            <svg class="w-5 h-5 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            </svg>
+          </div>
+          <span class="text-xs font-bold text-sky-600 bg-sky-50 px-2.5 py-0.5 rounded-full">ESTÁGIO</span>
+        </div>
+        <p class="text-xs text-slate-400 font-semibold mb-2">Metas PAEET de Estágio</p>
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs"><span class="text-slate-500">Estagiários 1º Sem</span><span id="k-e1" class="font-bold text-sky-600">—</span></div>
+          <div class="flex justify-between text-xs"><span class="text-slate-500">Estagiários 2º Sem</span><span id="k-e2" class="font-bold text-sky-600">—</span></div>
+          <div class="flex justify-between text-xs border-t border-slate-100 pt-1.5">
+            <span class="text-slate-500">🥇 Meta Ouro</span>
+            <span id="k-ouro" class="font-bold text-slate-500">—</span>
+          </div>
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-500">💎 Meta Diamante</span>
+            <span id="k-dia" class="font-bold text-slate-500">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
 
-        // Drag and drop handlers
-        dropZone.addEventListener('click', () => fileInput.click());
-        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('bg-indigo-100/70'); });
-        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-indigo-100/70'));
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('bg-indigo-100/70');
-            if (e.dataTransfer.files.length > 0) {
-                handleFile(e.dataTransfer.files[0]);
-            }
-        });
+    <!-- ── GRÁFICOS ── -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
-        fileInput.addEventListener('change', (e) => {
-            if (e.target.files.length > 0) handleFile(e.target.files[0]);
-        });
+      <!-- Gráfico 1: Prova Paulista -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 anim-fade" style="animation-delay:.3s">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">📝 Prova Paulista por Disciplina</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Comparativo 1º vs 2º Bimestre + meta URE-ITS</p>
+          </div>
+          <div class="flex flex-col gap-1 text-xs text-slate-500 text-right shrink-0 ml-4">
+            <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-indigo-500 mr-1 align-middle"></span>1º Bim</span>
+            <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-500 mr-1 align-middle"></span>2º Bim</span>
+            <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-orange-400 mr-1 align-middle" style="opacity:.6"></span>URE-ITS</span>
+          </div>
+        </div>
+        <div class="relative" style="height:260px"><canvas id="chart-pp"></canvas></div>
+      </div>
 
-        resetBtn.addEventListener('click', () => {
-            rawData = [];
-            filteredData = [];
-            dashboardContent.classList.add('hidden');
-            dropZone.classList.remove('hidden');
-            resetBtn.classList.add('hidden');
-            fileInput.value = '';
-        });
+      <!-- Gráfico 2: Quizzes CMSP -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 anim-fade" style="animation-delay:.35s">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">🎮 Quizzes CMSP por Disciplina</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Taxa de Realização vs Acertos + meta URE-ITS</p>
+          </div>
+          <div class="flex flex-col gap-1 text-xs text-slate-500 text-right shrink-0 ml-4">
+            <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-violet-500 mr-1 align-middle"></span>Realização</span>
+            <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-pink-500 mr-1 align-middle"></span>Acertos</span>
+            <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-orange-400 mr-1 align-middle" style="opacity:.6"></span>URE-ITS</span>
+          </div>
+        </div>
+        <div class="relative" style="height:260px"><canvas id="chart-quiz"></canvas></div>
+      </div>
+    </div>
 
-        function handleFile(file) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const data = new Uint8Array(e.target.result);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const firstSheetName = workbook.SheetNames[0];
-                const worksheet = workbook.Sheets[firstSheetName];
-                
-                // Convert to JSON
-                const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-                parseExcelData(json);
-            };
-            reader.readAsArrayBuffer(file);
+    <!-- ── TABELA EXECUTIVA ── -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden anim-fade" style="animation-delay:.4s">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h3 class="font-bold text-slate-800 text-sm">📋 Tabela Executiva de Disciplinas</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Visão consolidada com indicadores coloridos em relação à URE-ITS</p>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-slate-400">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>Acima URE-ITS</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>Próximo</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-400 inline-block"></span>Abaixo</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider">
+              <th class="px-4 py-3 text-left">Turma</th>
+              <th class="px-4 py-3 text-left">Disciplina</th>
+              <th class="px-4 py-3 text-left">Docente</th>
+              <th class="px-4 py-3 text-center">Matrículas</th>
+              <th class="px-4 py-3 text-center">Frequência</th>
+              <th class="px-4 py-3 text-center">Risco</th>
+              <th class="px-4 py-3 text-center">PP 1B</th>
+              <th class="px-4 py-3 text-center">PP 2B</th>
+              <th class="px-4 py-3 text-center">Quiz Real.</th>
+              <th class="px-4 py-3 text-center">Quiz Ac.</th>
+              <th class="px-4 py-3 text-center">Nota Média</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-body"></tbody>
+        </table>
+      </div>
+      <div id="tbl-empty" class="hidden py-12 text-center text-slate-400">
+        <p class="text-3xl mb-2">🔍</p>
+        <p class="font-semibold text-sm">Nenhum resultado encontrado</p>
+        <p class="text-xs mt-1">Ajuste os filtros para ver os dados</p>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     MODAL: SUCESSO 🏆
+═══════════════════════════════════════════════ -->
+<div id="modal-ok" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(15,23,42,.65)">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden anim-pop">
+    <div class="bg-gradient-to-br from-emerald-400 to-teal-500 px-8 pt-8 pb-7 text-center">
+      <div class="text-6xl mb-3">🏆</div>
+      <h2 class="text-2xl font-black text-white mb-2">Parabéns, Professor(a)!</h2>
+      <p class="text-emerald-100 text-sm leading-relaxed">Sua escola superou a média da URE-ITS em <strong>todos os indicadores</strong> monitorados. Trabalho excepcional!</p>
+    </div>
+    <div class="p-6">
+      <p class="text-xs font-black text-slate-500 uppercase tracking-widest mb-3">✅ Desempenho vs. URE-ITS</p>
+      <div id="modal-ok-det" class="space-y-1.5 max-h-64 overflow-y-auto"></div>
+      <button onclick="closeModal('modal-ok')" class="mt-5 w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 rounded-2xl transition-colors text-sm">
+        🎊 Fechar e Ver o Painel Completo
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     MODAL: ATENÇÃO ⚠️
+═══════════════════════════════════════════════ -->
+<div id="modal-warn" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(15,23,42,.65)">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden anim-pop">
+    <div class="bg-gradient-to-br from-amber-400 to-orange-500 px-8 pt-8 pb-7 text-center">
+      <div class="text-5xl mb-3">📊</div>
+      <h2 class="text-xl font-black text-white mb-2">Indicadores para Revisar</h2>
+      <p class="text-amber-100 text-sm">Alguns resultados estão abaixo da média regional da URE-ITS. Verifique os destaques abaixo.</p>
+    </div>
+    <div class="p-6">
+      <div id="modal-warn-det" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
+      <button onclick="closeModal('modal-warn')" class="mt-5 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-2xl transition-colors text-sm">
+        Entendido — Ver Painel Completo
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════ -->
+<script>
+// ══════════════════════════════════════════
+// BENCHMARKS URE-ITS
+// ══════════════════════════════════════════
+const BM = {
+  pp1b:  { v: 0.7001, label: 'Prova Paulista 1º Bimestre',   pct: true  },
+  pp2b:  { v: 0.6999, label: 'Prova Paulista 2º Bimestre',   pct: true  },
+  qReal: { v: 0.5592, label: 'Realização dos Quizzes (CMSP)',pct: true  },
+  qAc:   { v: 0.6224, label: 'Acertos nos Quizzes (CMSP)',   pct: true  },
+  corr:  { v: 0.7922, label: '% de Correção de Atividades',  pct: true  },
+  nota:  { v: 6.83,   label: 'Nota Média de Atividades',     pct: false }
+};
+
+// ══════════════════════════════════════════
+// ESTADO GLOBAL
+// ══════════════════════════════════════════
+let ALL = [], FIL = [], cPP = null, cQZ = null;
+
+// ══════════════════════════════════════════
+// DRAG & DROP
+// ══════════════════════════════════════════
+function dzEvt(e, t) {
+  e.preventDefault();
+  const dz = document.getElementById('drop-zone');
+  if (t==='over')  dz.classList.add('dz-active');
+  if (t==='leave') dz.classList.remove('dz-active');
+  if (t==='drop')  { dz.classList.remove('dz-active'); processFile(e.dataTransfer.files[0]); }
+}
+function onFilePick(e) { processFile(e.target.files[0]); }
+
+// ══════════════════════════════════════════
+// NORMALIZAÇÃO DE TEXTO (remove acentos, lower)
+// ══════════════════════════════════════════
+function nrm(s) {
+  return String(s ?? '').trim().toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+// ══════════════════════════════════════════
+// PROCESSAMENTO DO ARQUIVO XLSX
+// ══════════════════════════════════════════
+function processFile(file) {
+  if (!file) return;
+  const fr = new FileReader();
+  fr.onload = e => {
+    try {
+      const wb  = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const sn  = wb.SheetNames.find(n => nrm(n).includes('consolid')) || wb.SheetNames[0];
+      const raw = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: null });
+      if (raw.length < 2) { alert('Planilha vazia ou sem dados válidos.'); return; }
+
+      const hdrs = raw[0].map(h => nrm(h || ''));
+      const ci   = mapCols(hdrs);
+      const n    = v => (v !== null && v !== '' && !isNaN(+v)) ? +v : null;
+      const g    = (row, k) => ci[k] >= 0 ? row[ci[k]] : null;
+
+      ALL = raw.slice(1)
+        .filter(r => r.some(c => c !== null && c !== ''))
+        .map(r => ({
+          escola : String(g(r,'escola') ?? ''),
+          curso  : String(g(r,'curso')  ?? ''),
+          turma  : String(g(r,'turma')  ?? ''),
+          mat    : n(g(r,'mat')),
+          disc   : String(g(r,'disc')   ?? ''),
+          prof   : String(g(r,'prof')   ?? '-'),
+          freq   : n(g(r,'freq')),
+          risco  : n(g(r,'risco')),
+          pp1b   : n(g(r,'pp1b')),
+          pp2b   : n(g(r,'pp2b')),
+          pp3b   : n(g(r,'pp3b')),
+          qReal  : n(g(r,'qReal')),
+          qAc    : n(g(r,'qAc')),
+          corr   : n(g(r,'corr')),
+          nota   : n(g(r,'nota')),
+          est1   : n(g(r,'est1')),
+          est2   : n(g(r,'est2')),
+          mOuro  : n(g(r,'mOuro')),
+          mDia   : n(g(r,'mDia')),
+        }));
+
+      FIL = [...ALL];
+      boot();
+    } catch(err) {
+      console.error(err);
+      alert('Erro ao processar o arquivo:\n' + err.message);
+    }
+  };
+  fr.readAsArrayBuffer(file);
+}
+
+// ══════════════════════════════════════════
+// MAPEAMENTO DE COLUNAS (por substring normalizada)
+// ══════════════════════════════════════════
+function mapCols(h) {
+  const f = (...kws) => {
+    for (const kw of kws) {
+      const i = h.findIndex(x => x.includes(nrm(kw)));
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  return {
+    escola : f('escola'),
+    curso  : f('curso'),
+    turma  : f('turma'),
+    mat    : f('matriculas'),
+    disc   : f('disciplinas','disciplina'),
+    prof   : f('professor'),
+    freq   : f('aluno presente'),
+    risco  : f('risco de reprovacao','risco'),
+    pp1b   : f('prova paulista 1'),
+    pp2b   : f('prova paulista 2'),
+    pp3b   : f('prova paulista 3'),
+    qReal  : f('realizacao dos quizzes','realizacao dos quiz'),
+    qAc    : f('acertos quizzes','acertos quiz'),
+    corr   : f('de correcao','correcao'),
+    nota   : f('nota media atividades','nota media'),
+    est1   : f('estagiando 1'),
+    est2   : f('estagiando 2'),
+    mOuro  : f('estagio ouro','ouro'),
+    mDia   : f('estagio diamante','diamante'),
+  };
+}
+
+// ══════════════════════════════════════════
+// BOOT: inicializa painel após upload
+// ══════════════════════════════════════════
+function boot() {
+  fillSelects();
+  render();
+
+  document.getElementById('upload-screen').classList.add('hidden');
+  document.getElementById('dash-screen').classList.remove('hidden');
+
+  // Header info
+  const sub = `${ALL[0]?.escola || 'Escola'}${ALL[0]?.curso ? ' · ' + ALL[0].curso : ''}`;
+  document.getElementById('hdr-sub').textContent = sub;
+  const badge = document.getElementById('hdr-badge');
+  badge.textContent = `${ALL.length} disciplinas carregadas`;
+  badge.classList.remove('hidden');
+
+  // Modal de comparação com delay
+  setTimeout(compareBM, 400);
+}
+
+// ══════════════════════════════════════════
+// FILTROS — POPULAÇÃO DOS SELECTS
+// ══════════════════════════════════════════
+function uniq(arr) { return [...new Set(arr.filter(Boolean))].sort(); }
+
+function fillSelects() {
+  const setOpts = (id, arr) => {
+    const sel = document.getElementById(id);
+    const first = sel.options[0].outerHTML;
+    sel.innerHTML = first + arr.map(v => `<option value="${v}">${v}</option>`).join('');
+  };
+  setOpts('f-turma', uniq(ALL.map(r => r.turma)));
+  setOpts('f-prof',  uniq(ALL.map(r => r.prof).filter(p => p && p !== '-')));
+  setOpts('f-disc',  uniq(ALL.map(r => r.disc)));
+}
+
+// ══════════════════════════════════════════
+// FILTROS — APLICAÇÃO
+// ══════════════════════════════════════════
+function applyFil() {
+  const t = document.getElementById('f-turma').value;
+  const p = document.getElementById('f-prof').value;
+  const d = document.getElementById('f-disc').value;
+  const s = document.getElementById('f-q').value.toLowerCase().trim();
+  FIL = ALL.filter(r => {
+    if (t && r.turma !== t) return false;
+    if (p && r.prof  !== p) return false;
+    if (d && r.disc  !== d) return false;
+    if (s && !`${r.turma} ${r.disc} ${r.prof} ${r.escola}`.toLowerCase().includes(s)) return false;
+    return true;
+  });
+  render();
+}
+
+function clearFil() {
+  ['f-turma','f-prof','f-disc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-q').value = '';
+  FIL = [...ALL];
+  render();
+}
+
+// ══════════════════════════════════════════
+// UTILITÁRIOS
+// ══════════════════════════════════════════
+const avg = arr => { const v=arr.filter(x=>x!==null&&!isNaN(x)); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
+const sm  = arr => arr.filter(x=>x!==null&&!isNaN(x)).reduce((a,b)=>a+b,0);
+
+// Porcentagem: valor decimal (0.88) → "88,2%"
+const pct = (v, dec=1) => v===null||isNaN(v) ? '—' : `${(v*100).toFixed(dec).replace('.',',')}%`;
+
+// Número decimal
+const nd2 = (v, dec=2) => v===null||isNaN(v) ? '—' : v.toFixed(dec).replace('.',',');
+
+// Unique por turma (pega a primeira row de cada turma)
+const byT = data => Object.values(data.reduce((acc,r)=>{ if(!acc[r.turma]) acc[r.turma]=r; return acc; }, {}));
+
+// ══════════════════════════════════════════
+// RENDERIZAÇÃO PRINCIPAL
+// ══════════════════════════════════════════
+function render() {
+  renderKPIs();
+  renderCharts();
+  renderTable();
+  const n = FIL.length;
+  document.getElementById('f-cnt').textContent = `${n} disciplina${n!==1?'s':''} exibida${n!==1?'s':''}`;
+}
+
+// ══════════════════════════════════════════
+// KPI CARDS
+// ══════════════════════════════════════════
+function renderKPIs() {
+  const d  = FIL;
+  const tr = byT(d); // linhas únicas por turma
+
+  // ── Card 1: Matrículas & Frequência ──
+  const totMat  = sm(tr.map(r => r.mat));
+  const avgFreq = avg(tr.map(r => r.freq));
+  document.getElementById('k-mat').textContent  = totMat || '—';
+  document.getElementById('k-freq').textContent = pct(avgFreq);
+  document.getElementById('k-freq-bar').style.width = avgFreq!==null ? Math.min(100, avgFreq*100).toFixed(1)+'%' : '0%';
+
+  // ── Card 2: Risco ──
+  document.getElementById('k-risco').textContent = sm(tr.map(r => r.risco));
+
+  // ── Card 3: Prova Paulista ──
+  const a1 = avg(d.map(r => r.pp1b)), a2 = avg(d.map(r => r.pp2b));
+  document.getElementById('k-pp1').textContent = pct(a1);
+  document.getElementById('k-pp2').textContent = pct(a2);
+  const arrow = document.getElementById('k-pp-arrow');
+  const diff  = document.getElementById('k-pp-diff');
+  if (a1!==null && a2!==null) {
+    const dp = (a2-a1)*100;
+    const sg = dp>=0?'+':'';
+    if (dp>0.05) {
+      arrow.textContent='↗'; arrow.className='text-xl font-black text-emerald-500 mb-0.5';
+      diff.textContent=`${sg}${dp.toFixed(1).replace('.',',')} p.p. vs 1º Bimestre`;
+      diff.className='text-xs mt-2 font-semibold text-emerald-600';
+    } else if (dp<-0.05) {
+      arrow.textContent='↘'; arrow.className='text-xl font-black text-red-500 mb-0.5';
+      diff.textContent=`${sg}${dp.toFixed(1).replace('.',',')} p.p. vs 1º Bimestre`;
+      diff.className='text-xs mt-2 font-semibold text-red-600';
+    } else {
+      arrow.textContent='→'; arrow.className='text-xl font-black text-slate-300 mb-0.5';
+      diff.textContent='Resultado estável entre bimestres';
+      diff.className='text-xs mt-2 font-semibold text-slate-400';
+    }
+  }
+
+  // ── Card 4: CMSP (valores por turma) ──
+  document.getElementById('k-qr').textContent   = pct(avg(tr.map(r => r.qReal)));
+  document.getElementById('k-qa').textContent   = pct(avg(tr.map(r => r.qAc)));
+  document.getElementById('k-co').textContent   = pct(avg(tr.map(r => r.corr)));
+  document.getElementById('k-nota').textContent = nd2(avg(tr.map(r => r.nota)));
+
+  // ── Card 5: Estágios ──
+  document.getElementById('k-e1').textContent = sm(tr.map(r => r.est1));
+  document.getElementById('k-e2').textContent = sm(tr.map(r => r.est2));
+  const est2t = sm(tr.map(r => r.est2));
+  const ouros = tr.filter(r => r.mOuro!==null).map(r => r.mOuro);
+  const dias  = tr.filter(r => r.mDia !==null).map(r => r.mDia);
+  if (ouros.length) {
+    const v=ouros[0], ok=est2t>=v;
+    const el=document.getElementById('k-ouro');
+    el.textContent=`${v} alunos ${ok?'✅':'⏳'}`;
+    el.className=ok?'font-bold text-emerald-600':'font-bold text-amber-500';
+  } else document.getElementById('k-ouro').textContent='—';
+  if (dias.length) {
+    const v=dias[0], ok=est2t>=v;
+    const el=document.getElementById('k-dia');
+    el.textContent=`${v} alunos ${ok?'✅':'⏳'}`;
+    el.className=ok?'font-bold text-emerald-600':'font-bold text-amber-500';
+  } else document.getElementById('k-dia').textContent='—';
+}
+
+// ══════════════════════════════════════════
+// GRÁFICOS
+// ══════════════════════════════════════════
+function shortLbl(s, n=20) { return s.length>n ? s.slice(0,n-1)+'…' : s; }
+
+function refLine(label, val, color, dash=[5,4]) {
+  return {
+    label, type:'line',
+    data: [],   // preenchido dinamicamente
+    borderColor: color,
+    borderDash: dash,
+    borderWidth: 2,
+    pointRadius: 0,
+    fill: false,
+    tension: 0,
+    order: 0
+  };
+}
+
+function renderCharts() {
+  if (cPP)  { cPP.destroy();  cPP  = null; }
+  if (cQZ)  { cQZ.destroy();  cQZ  = null; }
+  if (!FIL.length) return;
+
+  const d      = FIL;
+  const labels = d.map(r => shortLbl(r.disc));
+  const N      = d.length;
+
+  const yAxisOpts = {
+    beginAtZero: false,
+    min: 40, max: 100,
+    ticks: { callback: v => v+'%', font:{ size:10 } },
+    grid: { color:'rgba(148,163,184,.12)' }
+  };
+  const xAxisOpts = {
+    ticks: { font:{ size:9 }, maxRotation: 30 },
+    grid: { display: false }
+  };
+  const tipCb = ctx => `${ctx.dataset.label}: ${ctx.raw !== null ? ctx.raw+'%' : '—'}`;
+
+  // ── Gráfico 1: Prova Paulista ──
+  cPP = new Chart(document.getElementById('chart-pp'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '1º Bimestre',
+          data: d.map(r => r.pp1b!==null ? +(r.pp1b*100).toFixed(1) : null),
+          backgroundColor: 'rgba(99,102,241,.82)',
+          borderRadius: 5, order: 1
+        },
+        {
+          label: '2º Bimestre',
+          data: d.map(r => r.pp2b!==null ? +(r.pp2b*100).toFixed(1) : null),
+          backgroundColor: 'rgba(16,185,129,.82)',
+          borderRadius: 5, order: 1
+        },
+        {
+          label: 'URE-ITS 1B',
+          data: Array(N).fill(+(BM.pp1b.v*100).toFixed(2)),
+          type: 'line',
+          borderColor: 'rgba(251,146,60,.9)',
+          borderDash: [6,4], borderWidth: 2.5,
+          pointRadius: 0, fill: false, tension: 0, order: 0
+        },
+        {
+          label: 'URE-ITS 2B',
+          data: Array(N).fill(+(BM.pp2b.v*100).toFixed(2)),
+          type: 'line',
+          borderColor: 'rgba(239,68,68,.75)',
+          borderDash: [3,3], borderWidth: 2,
+          pointRadius: 0, fill: false, tension: 0, order: 0
         }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: tipCb } }
+      },
+      scales: { y: yAxisOpts, x: xAxisOpts }
+    }
+  });
 
-        function parseExcelData(rows) {
-            if (!rows || rows.length < 2) {
-                alert('O arquivo selecionado não possui dados suficientes.');
-                return;
-            }
-
-            // Find header row
-            let headerIdx = 0;
-            for (let i = 0; i < Math.min(5, rows.length); i++) {
-                if (rows[i] && rows[i].includes('Escola') || rows[i].includes('Turma') || rows[i].includes('Disciplinas')) {
-                    headerIdx = i;
-                    break;
-                }
-            }
-
-            const headers = rows[headerIdx].map(h => String(h || '').trim());
-            const dataRows = rows.slice(headerIdx + 1);
-
-            // Column Indexes Mapping
-            const colMap = {
-                escola: headers.findIndex(h => h.toLowerCase().includes('escola')),
-                curso: headers.findIndex(h => h.toLowerCase().includes('curso')),
-                turma: headers.findIndex(h => h.toLowerCase().includes('turma')),
-                matriculas: headers.findIndex(h => h.toLowerCase().includes('matrícula') || h.toLowerCase().includes('matricula')),
-                disciplinas: headers.findIndex(h => h.toLowerCase().includes('disciplina')),
-                professor: headers.findIndex(h => h.toLowerCase().includes('professor')),
-                alunoPresente: headers.findIndex(h => h.toLowerCase().includes('presente')),
-                riscoFalta: headers.findIndex(h => h.toLowerCase().includes('risco')),
-                pp1b: headers.findIndex(h => h.toLowerCase().includes('1º bimestre') || h.toLowerCase().includes('1b')),
-                pp2b: headers.findIndex(h => h.toLowerCase().includes('2º bimestre') || h.toLowerCase().includes('2b')),
-                pp3b: headers.findIndex(h => h.toLowerCase().includes('3º bimestre') || h.toLowerCase().includes('3b')),
-                saresp: headers.findIndex(h => h.toLowerCase().includes('saresp')),
-                realizQuizzes: headers.findIndex(h => h.toLowerCase().includes('realização') || h.toLowerCase().includes('realizacao')),
-                acertoQuizzes: headers.findIndex(h => h.toLowerCase().includes('acertos quizzes') || h.toLowerCase().includes('acerto')),
-                correcao: headers.findIndex(h => h.toLowerCase().includes('correção') || h.toLowerCase().includes('correcao')),
-                notaAtividades: headers.findIndex(h => h.toLowerCase().includes('nota média') || h.toLowerCase().includes('nota media')),
-                estagio1s: headers.findIndex(h => h.toLowerCase().includes('estagiando 1º')),
-                estagio2s: headers.findIndex(h => h.toLowerCase().includes('estagiando 2º')),
-                metaOuro: headers.findIndex(h => h.toLowerCase().includes('ouro')),
-                metaDiamante: headers.findIndex(h => h.toLowerCase().includes('diamante')),
-            };
-
-            rawData = dataRows.filter(r => r && r[colMap.disciplinas]).map(r => {
-                return {
-                    escola: r[colMap.escola] || 'Não informada',
-                    curso: r[colMap.curso] || '-',
-                    turma: r[colMap.turma] || '-',
-                    matriculas: parseFloat(r[colMap.matriculas]) || 0,
-                    disciplina: r[colMap.disciplinas] || '-',
-                    professor: r[colMap.professor] || '-',
-                    alunoPresente: parseFloat(r[colMap.alunoPresente]) || 0,
-                    riscoFalta: parseFloat(r[colMap.riscoFalta]) || 0,
-                    pp1b: parseFloat(r[colMap.pp1b]) || 0,
-                    pp2b: parseFloat(r[colMap.pp2b]) || 0,
-                    pp3b: parseFloat(r[colMap.pp3b]) || 0,
-                    realizQuizzes: parseFloat(r[colMap.realizQuizzes]) || 0,
-                    acertoQuizzes: parseFloat(r[colMap.acertoQuizzes]) || 0,
-                    correcao: parseFloat(r[colMap.correcao]) || 0,
-                    notaAtividades: parseFloat(r[colMap.notaAtividades]) || 0,
-                    estagio1s: parseFloat(r[colMap.estagio1s]) || 0,
-                    estagio2s: parseFloat(r[colMap.estagio2s]) || 0,
-                    metaOuro: parseFloat(r[colMap.metaOuro]) || 0,
-                    metaDiamante: parseFloat(r[colMap.metaDiamante]) || 0,
-                };
-            });
-
-            if (rawData.length === 0) {
-                alert('Nenhum dado válido de disciplina foi encontrado no arquivo.');
-                return;
-            }
-
-            // Populate School Header
-            document.getElementById('schoolTitle').innerText = rawData[0].escola;
-            document.getElementById('courseTitle').innerText = `Curso: ${rawData[0].curso}`;
-
-            // Populate Filter Selects
-            populateFilterSelects();
-
-            // Reveal Dashboard
-            dropZone.classList.add('hidden');
-            dashboardContent.classList.remove('hidden');
-            resetBtn.classList.remove('hidden');
-
-            filteredData = [...rawData];
-            updateDashboard();
+  // ── Gráfico 2: Quizzes (Linha+Área) ──
+  cQZ = new Chart(document.getElementById('chart-quiz'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Realização',
+          data: d.map(r => r.qReal!==null ? +(r.qReal*100).toFixed(1) : null),
+          borderColor: 'rgba(139,92,246,1)',
+          backgroundColor: 'rgba(139,92,246,.12)',
+          fill: true, tension: .35,
+          pointRadius: 5, pointBackgroundColor: 'rgba(139,92,246,1)',
+          borderWidth: 2.5, order: 1
+        },
+        {
+          label: 'Acertos',
+          data: d.map(r => r.qAc!==null ? +(r.qAc*100).toFixed(1) : null),
+          borderColor: 'rgba(236,72,153,1)',
+          backgroundColor: 'rgba(236,72,153,.08)',
+          fill: true, tension: .35,
+          pointRadius: 5, pointBackgroundColor: 'rgba(236,72,153,1)',
+          borderWidth: 2.5, order: 1
+        },
+        {
+          label: 'URE-ITS Realização',
+          data: Array(N).fill(+(BM.qReal.v*100).toFixed(2)),
+          borderColor: 'rgba(251,146,60,.9)',
+          borderDash: [6,4], borderWidth: 2.5,
+          pointRadius: 0, fill: false, tension: 0, order: 0
+        },
+        {
+          label: 'URE-ITS Acertos',
+          data: Array(N).fill(+(BM.qAc.v*100).toFixed(2)),
+          borderColor: 'rgba(239,68,68,.75)',
+          borderDash: [3,3], borderWidth: 2,
+          pointRadius: 0, fill: false, tension: 0, order: 0
         }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: tipCb } }
+      },
+      scales: { y: { ...yAxisOpts, min: 40 }, x: xAxisOpts }
+    }
+  });
+}
 
-        function populateFilterSelects() {
-            const turmas = [...new Set(rawData.map(d => d.turma))].filter(Boolean);
-            const professores = [...new Set(rawData.map(d => d.professor))].filter(Boolean);
-            const disciplinas = [...new Set(rawData.map(d => d.disciplina))].filter(Boolean);
+// ══════════════════════════════════════════
+// TABELA EXECUTIVA
+// ══════════════════════════════════════════
+function colorBadge(val, bench, warn) {
+  // val: decimal (0-1). bench: threshold para verde. warn: threshold para amarelo.
+  if (val===null || isNaN(val)) return '<span class="text-slate-300">—</span>';
+  const p   = val * 100;
+  const txt = `${p.toFixed(1).replace('.',',')}%`;
+  const cls = val>=bench ? 'bg-emerald-100 text-emerald-800'
+            : val>=warn  ? 'bg-amber-100 text-amber-800'
+            :              'bg-red-100 text-red-800';
+  return `<span class="${cls} px-2 py-0.5 rounded-full font-semibold">${txt}</span>`;
+}
 
-            filterTurma.innerHTML = '<option value="ALL">Todas as Turmas</option>' + turmas.map(t => `<option value="${t}">${t}</option>`).join('');
-            filterProfessor.innerHTML = '<option value="ALL">Todos os Professores</option>' + professores.map(p => `<option value="${p}">${p}</option>`).join('');
-            filterDisciplina.innerHTML = '<option value="ALL">Todas as Disciplinas</option>' + disciplinas.map(d => `<option value="${d}">${d}</option>`).join('');
+function freqBadge(v) {
+  if (v===null) return '<span class="text-slate-300">—</span>';
+  const p=v*100, t=`${p.toFixed(1).replace('.',',')}%`;
+  const c = p>=85?'bg-emerald-100 text-emerald-800':p>=75?'bg-amber-100 text-amber-800':'bg-red-100 text-red-800';
+  return `<span class="${c} px-2 py-0.5 rounded-full font-semibold">${t}</span>`;
+}
 
-            filterTurma.onchange = applyFilters;
-            filterProfessor.onchange = applyFilters;
-            filterDisciplina.onchange = applyFilters;
-            tableSearch.oninput = applyFilters;
-            clearFiltersBtn.onclick = () => {
-                filterTurma.value = 'ALL';
-                filterProfessor.value = 'ALL';
-                filterDisciplina.value = 'ALL';
-                tableSearch.value = '';
-                applyFilters();
-            };
-        }
+function renderTable() {
+  const body  = document.getElementById('tbl-body');
+  const empty = document.getElementById('tbl-empty');
+  if (!FIL.length) { body.innerHTML=''; empty.classList.remove('hidden'); return; }
+  empty.classList.add('hidden');
 
-        function applyFilters() {
-            const turmaVal = filterTurma.value;
-            const profVal = filterProfessor.value;
-            const discVal = filterDisciplina.value;
-            const searchVal = tableSearch.value.toLowerCase().trim();
+  let html='', lastT=null;
+  FIL.forEach(r => {
+    if (r.turma !== lastT) {
+      lastT = r.turma;
+      html += `<tr class="bg-indigo-50/70 border-b border-indigo-100">
+        <td colspan="11" class="px-4 py-2.5 text-xs font-black text-indigo-700 uppercase tracking-wide">
+          🏫 ${r.turma} &nbsp;·&nbsp; ${r.mat ?? '—'} alunos matriculados
+        </td></tr>`;
+    }
+    const prof  = r.prof&&r.prof!=='-' ? `<span class="font-semibold text-indigo-700">${r.prof}</span>` : '<span class="text-slate-300">—</span>';
+    const riscC = (r.risco??0)>0 ? 'bg-red-100 text-red-700 font-black' : 'bg-emerald-100 text-emerald-700 font-semibold';
+    const riscT = (r.risco??0)>0 ? `${r.risco} ⚠️` : '0';
+    html += `<tr class="trow border-b border-slate-50 transition-colors">
+      <td class="px-4 py-3 text-slate-500 font-medium whitespace-nowrap">${r.turma}</td>
+      <td class="px-4 py-3 text-slate-700 font-semibold">${r.disc}</td>
+      <td class="px-4 py-3">${prof}</td>
+      <td class="px-4 py-3 text-center font-semibold text-slate-600">${r.mat ?? '—'}</td>
+      <td class="px-4 py-3 text-center">${freqBadge(r.freq)}</td>
+      <td class="px-4 py-3 text-center"><span class="${riscC} px-2 py-0.5 rounded-full">${riscT}</span></td>
+      <td class="px-4 py-3 text-center">${colorBadge(r.pp1b, BM.pp1b.v, BM.pp1b.v*.9)}</td>
+      <td class="px-4 py-3 text-center">${colorBadge(r.pp2b, BM.pp2b.v, BM.pp2b.v*.9)}</td>
+      <td class="px-4 py-3 text-center">${colorBadge(r.qReal, BM.qReal.v, BM.qReal.v*.9)}</td>
+      <td class="px-4 py-3 text-center">${colorBadge(r.qAc, BM.qAc.v, BM.qAc.v*.9)}</td>
+      <td class="px-4 py-3 text-center font-bold text-slate-700">${r.nota!==null?nd2(r.nota):'—'}</td>
+    </tr>`;
+  });
+  body.innerHTML = html;
+}
 
-            filteredData = rawData.filter(d => {
-                const matchTurma = turmaVal === 'ALL' || d.turma === turmaVal;
-                const matchProf = profVal === 'ALL' || d.professor === profVal;
-                const matchDisc = discVal === 'ALL' || d.disciplina === discVal;
-                const matchSearch = !searchVal || 
-                    d.disciplina.toLowerCase().includes(searchVal) || 
-                    d.professor.toLowerCase().includes(searchVal) ||
-                    d.turma.toLowerCase().includes(searchVal);
+// ══════════════════════════════════════════
+// COMPARAÇÃO COM BENCHMARKS URE-ITS
+// ══════════════════════════════════════════
+function compareBM() {
+  const tr = byT(ALL); // Métricas CMSP e estágio são por turma
 
-                return matchTurma && matchProf && matchDisc && matchSearch;
-            });
+  const sc = {
+    pp1b : avg(ALL.map(r => r.pp1b)),   // PP: por disciplina
+    pp2b : avg(ALL.map(r => r.pp2b)),
+    qReal: avg(tr.map(r => r.qReal)),    // CMSP: por turma
+    qAc  : avg(tr.map(r => r.qAc)),
+    corr : avg(tr.map(r => r.corr)),
+    nota : avg(tr.map(r => r.nota))
+  };
 
-            updateDashboard();
-        }
+  const rows = [
+    { key:'pp1b',  sv: sc.pp1b,  ...BM.pp1b  },
+    { key:'pp2b',  sv: sc.pp2b,  ...BM.pp2b  },
+    { key:'qReal', sv: sc.qReal, ...BM.qReal  },
+    { key:'qAc',   sv: sc.qAc,   ...BM.qAc   },
+    { key:'corr',  sv: sc.corr,  ...BM.corr   },
+    { key:'nota',  sv: sc.nota,  ...BM.nota   }
+  ];
 
-        function updateDashboard() {
-            updateKPIs();
-            renderCharts();
-            renderTable();
-        }
+  const below = rows.filter(r => r.sv!==null && r.sv < r.v);
+  const above = rows.filter(r => r.sv!==null && r.sv >= r.v);
 
-        function formatPercent(val) {
-            if (val === 0 || isNaN(val)) return '-';
-            return (val * 100).toFixed(1) + '%';
-        }
+  if (below.length === 0) { showSuccess(rows); spawnConfetti(); }
+  else                    { showWarning(below, above); }
+}
 
-        function formatNumber(val, decimals = 1) {
-            if (isNaN(val) || val === 0) return '0';
-            return val.toFixed(decimals);
-        }
+// Formata o valor da escola (pct ou nota)
+const fV = r => r.sv===null ? '—' : r.pct ? pct(r.sv) : nd2(r.sv);
+// Formata o benchmark (pct ou nota)
+const fB = r => r.pct ? `${(r.v*100).toFixed(2).replace('.',',')}%` : r.v.toFixed(2).replace('.',',');
+// Formata a diferença
+const fD = r => {
+  if (r.sv===null) return '';
+  const d = r.pct ? (r.sv-r.v)*100 : (r.sv-r.v);
+  const s = d>=0?'+':'';
+  return r.pct ? `${s}${d.toFixed(1).replace('.',',')}p.p.` : `${s}${d.toFixed(2).replace('.',',')}`;
+};
 
-        function updateKPIs() {
-            if (filteredData.length === 0) return;
+// ── Modal Sucesso ──
+function showSuccess(rows) {
+  document.getElementById('modal-ok-det').innerHTML = rows.map(r => `
+    <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0 text-xs">
+      <span class="text-slate-600 font-medium">✅ ${r.label}</span>
+      <div class="flex items-center gap-1.5 shrink-0 ml-2">
+        <span class="font-black text-emerald-700">${fV(r)}</span>
+        <span class="text-slate-400">/ ${fB(r)}</span>
+        <span class="font-bold text-emerald-600">(${fD(r)})</span>
+      </div>
+    </div>`).join('');
+  document.getElementById('modal-ok').classList.remove('hidden');
+}
 
-            // Unique turmas for matriculas sum
-            const turmasMap = {};
-            filteredData.forEach(d => {
-                if (!turmasMap[d.turma]) {
-                    turmasMap[d.turma] = {
-                        matriculas: d.matriculas,
-                        freq: d.alunoPresente,
-                        risco: d.riscoFalta
-                    };
-                }
-            });
+// ── Modal Atenção ──
+function showWarning(below, above) {
+  let h = '';
+  if (below.length) {
+    h += `<p class="text-xs font-black text-red-500 uppercase tracking-widest mb-2">⬇️ Abaixo da Média URE-ITS — Atenção!</p>`;
+    h += below.map(r => `
+      <div class="bg-red-50 border border-red-100 rounded-xl p-3.5">
+        <div class="flex justify-between items-center mb-1">
+          <p class="text-xs font-black text-red-700">⚠️ ${r.label}</p>
+          <span class="text-xs font-black text-red-600 shrink-0 ml-2">${fD(r)}</span>
+        </div>
+        <p class="text-xs text-red-500">Sua escola: <strong>${fV(r)}</strong> · Média URE-ITS: <strong>${fB(r)}</strong></p>
+      </div>`).join('');
+  }
+  if (above.length) {
+    h += `<p class="text-xs font-black text-emerald-600 uppercase tracking-widest mt-4 mb-2">✅ Acima da Média URE-ITS — Parabéns!</p>`;
+    h += above.map(r => `
+      <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+        <div class="flex justify-between items-center">
+          <p class="text-xs font-semibold text-emerald-700">${r.label}</p>
+          <span class="text-xs font-bold text-emerald-600 shrink-0 ml-2">${fD(r)}</span>
+        </div>
+        <p class="text-xs text-emerald-600 mt-0.5">Escola: <strong>${fV(r)}</strong> · URE-ITS: <strong>${fB(r)}</strong></p>
+      </div>`).join('');
+  }
+  document.getElementById('modal-warn-det').innerHTML = h;
+  document.getElementById('modal-warn').classList.remove('hidden');
+}
 
-            const uniqueTurmas = Object.values(turmasMap);
-            const totalMatriculas = uniqueTurmas.reduce((acc, curr) => acc + curr.matriculas, 0);
-            const avgFreq = uniqueTurmas.reduce((acc, curr) => acc + curr.freq, 0) / (uniqueTurmas.length || 1);
-            const totalRisco = uniqueTurmas.reduce((acc, curr) => acc + curr.risco, 0);
+// ══════════════════════════════════════════
+// MODAIS & CONFETE
+// ══════════════════════════════════════════
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
-            // Prova Paulista Averages
-            const avgPP1B = filteredData.reduce((acc, d) => acc + d.pp1b, 0) / filteredData.length;
-            const avgPP2B = filteredData.reduce((acc, d) => acc + d.pp2b, 0) / filteredData.length;
-            const evoluPP = avgPP2B - avgPP1B;
+function spawnConfetti() {
+  const colors = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#f97316'];
+  for (let i=0; i<80; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'confetti-p';
+      const sz = 5 + Math.random()*10;
+      el.style.cssText = `left:${Math.random()*100}vw;top:-${sz+5}px;width:${sz}px;height:${sz}px;background:${colors[i%colors.length]};--dur:${2+Math.random()*2.5}s;--del:${Math.random()*.6}s;border-radius:${Math.random()>.5?'50%':'3px'}`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 5000);
+    }, i*20);
+  }
+}
 
-            // Quizzes & CMSP Averages
-            const avgRealizQuizzes = filteredData.reduce((acc, d) => acc + d.realizQuizzes, 0) / filteredData.length;
-            const avgAcertoQuizzes = filteredData.reduce((acc, d) => acc + d.acertoQuizzes, 0) / filteredData.length;
-            const avgCorrecao = filteredData.reduce((acc, d) => acc + d.correcao, 0) / filteredData.length;
-
-            // Estágios & Metas
-            const totalEstagio1S = filteredData.reduce((acc, d) => acc + d.estagio1s, 0);
-            const totalEstagio2S = filteredData.reduce((acc, d) => acc + d.estagio2s, 0);
-            const metaOuroMax = Math.max(...filteredData.map(d => d.metaOuro));
-            const metaDiamanteMax = Math.max(...filteredData.map(d => d.metaDiamante));
-
-            // DOM Updates
-            document.getElementById('kpiMatriculas').innerText = totalMatriculas > 0 ? `${totalMatriculas} Alunos` : '-';
-            document.getElementById('kpiFreqMedia').innerText = formatPercent(avgFreq);
-            document.getElementById('kpiAlunosRisco').innerText = `${totalRisco} Aluno(s)`;
-            
-            document.getElementById('kpiProvaPaulista1B').innerText = formatPercent(avgPP1B);
-            document.getElementById('kpiProvaPaulista2B').innerText = formatPercent(avgPP2B);
-            
-            const kpiEvol = document.getElementById('kpiEvolucaoPP');
-            if (evoluPP > 0) {
-                kpiEvol.className = 'font-bold text-xs text-emerald-600';
-                kpiEvol.innerText = `+${(evoluPP * 100).toFixed(1)}% ▲`;
-            } else if (evoluPP < 0) {
-                kpiEvol.className = 'font-bold text-xs text-rose-600';
-                kpiEvol.innerText = `${(evoluPP * 100).toFixed(1)}% ▼`;
-            } else {
-                kpiEvol.className = 'font-semibold text-xs text-slate-500';
-                kpiEvol.innerText = '0%';
-            }
-
-            document.getElementById('kpiRealizacaoQuizzes').innerText = formatPercent(avgRealizQuizzes);
-            document.getElementById('kpiAcertosQuizzes').innerText = formatPercent(avgAcertoQuizzes);
-            document.getElementById('kpiCorrecao').innerText = formatPercent(avgCorrecao);
-
-            document.getElementById('kpiEstagio1S').innerText = totalEstagio1S;
-            document.getElementById('kpiEstagio2S').innerText = totalEstagio2S;
-            document.getElementById('kpiMetaOuro').innerText = metaOuroMax > 0 ? metaOuroMax.toFixed(1) : '-';
-            document.getElementById('kpiMetaDiamante').innerText = metaDiamanteMax > 0 ? metaDiamanteMax.toFixed(1) : '-';
-        }
-
-        function renderCharts() {
-            // Chart 1: Prova Paulista 1B vs 2B por Disciplina
-            const labels = filteredData.map(d => d.disciplina.length > 20 ? d.disciplina.substring(0, 18) + '...' : d.disciplina);
-            const pp1bData = filteredData.map(d => (d.pp1b * 100).toFixed(1));
-            const pp2bData = filteredData.map(d => (d.pp2b * 100).toFixed(1));
-
-            if (chart1Instance) chart1Instance.destroy();
-            const ctx1 = document.getElementById('chartProvaPaulista').getContext('2d');
-            chart1Instance = new Chart(ctx1, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: '1º Bimestre (%)',
-                            data: pp1bData,
-                            backgroundColor: 'rgba(99, 102, 241, 0.7)',
-                            borderColor: 'rgb(99, 102, 241)',
-                            borderWidth: 1,
-                            borderRadius: 4
-                        },
-                        {
-                            label: '2º Bimestre (%)',
-                            data: pp2bData,
-                            backgroundColor: 'rgba(16, 185, 129, 0.7)',
-                            borderColor: 'rgb(16, 185, 129)',
-                            borderWidth: 1,
-                            borderRadius: 4
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            max: 100,
-                            ticks: { callback: v => v + '%' }
-                        },
-                        x: {
-                            ticks: { font: { size: 10 } }
-                        }
-                    },
-                    plugins: {
-                        legend: { position: 'top' }
-                    }
-                }
-            });
-
-            // Chart 2: CMSP Quizzes & Nota Média Atividades
-            const realizData = filteredData.map(d => (d.realizQuizzes * 100).toFixed(1));
-            const acertoData = filteredData.map(d => (d.acertoQuizzes * 100).toFixed(1));
-            const notaData = filteredData.map(d => d.notaAtividades);
-
-            if (chart2Instance) chart2Instance.destroy();
-            const ctx2 = document.getElementById('chartQuizzes').getContext('2d');
-            chart2Instance = new Chart(ctx2, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: '% Realização Quizzes',
-                            data: realizData,
-                            borderColor: 'rgb(79, 70, 229)',
-                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
-                            fill: true,
-                            tension: 0.3
-                        },
-                        {
-                            label: '% Acertos Quizzes',
-                            data: acertoData,
-                            borderColor: 'rgb(14, 165, 233)',
-                            backgroundColor: 'transparent',
-                            borderDash: [5, 5],
-                            tension: 0.3
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            max: 100,
-                            ticks: { callback: v => v + '%' }
-                        },
-                        x: {
-                            ticks: { font: { size: 10 } }
-                        }
-                    },
-                    plugins: {
-                        legend: { position: 'top' }
-                    }
-                }
-            });
-        }
-
-        function renderTable() {
-            const tbody = document.getElementById('tableBody');
-            if (filteredData.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="11" class="p-4 text-center text-slate-400">Nenhum registro encontrado.</td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = filteredData.map(d => {
-                const freqBadge = d.alunoPresente >= 0.85 ? 
-                    `<span class="bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded">${formatPercent(d.alunoPresente)}</span>` : 
-                    `<span class="bg-amber-100 text-amber-800 font-semibold px-2 py-0.5 rounded">${formatPercent(d.alunoPresente)}</span>`;
-
-                return `
-                    <tr class="hover:bg-slate-50 transition border-b border-slate-100">
-                        <td class="p-3 font-semibold text-slate-900">${d.turma}</td>
-                        <td class="p-3 font-medium text-slate-800">${d.disciplina}</td>
-                        <td class="p-3 text-slate-600">${d.professor}</td>
-                        <td class="p-3 text-center font-medium">${d.matriculas}</td>
-                        <td class="p-3 text-center">${freqBadge}</td>
-                        <td class="p-3 text-center font-semibold ${d.riscoFalta > 0 ? 'text-amber-600' : 'text-slate-400'}">${d.riscoFalta}</td>
-                        <td class="p-3 text-center font-medium text-slate-700">${formatPercent(d.pp1b)}</td>
-                        <td class="p-3 text-center font-medium text-emerald-700">${formatPercent(d.pp2b)}</td>
-                        <td class="p-3 text-center text-slate-600">${formatPercent(d.realizQuizzes)}</td>
-                        <td class="p-3 text-center text-slate-600">${formatPercent(d.acertoQuizzes)}</td>
-                        <td class="p-3 text-center font-bold text-indigo-700">${d.notaAtividades > 0 ? d.notaAtividades.toFixed(2) : '-'}</td>
-                    </tr>
-                `;
-            }).join('');
-        }
-    </script>
+// ══════════════════════════════════════════
+// RESET
+// ══════════════════════════════════════════
+function resetApp() {
+  ALL=[]; FIL=[];
+  if(cPP){cPP.destroy();cPP=null;}
+  if(cQZ){cQZ.destroy();cQZ=null;}
+  ['modal-ok','modal-warn'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  document.getElementById('dash-screen').classList.add('hidden');
+  document.getElementById('upload-screen').classList.remove('hidden');
+  document.getElementById('file-inp').value = '';
+  document.getElementById('hdr-badge').classList.add('hidden');
+}
+</script>
 </body>
 </html>
