@@ -1,0 +1,14 @@
+{
+  "name": "dashitapecerica",
+  "version": "1.0.0",
+  "description": "Painel PAEET - Monitoramento Dinâmico por Escola",
+  "scripts": {
+    "test": "echo \"No tests defined yet\""
+  },
+  "keywords": ["dashboard", "education", "analytics"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@vercel/analytics": "^1.1.1"
+  }
+}
