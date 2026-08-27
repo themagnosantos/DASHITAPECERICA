@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard PAEET - Gestão e Monitoramento Escolar</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (XLSX Reader) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+    <!-- Header Section -->
+    <header class="bg-indigo-900 text-white shadow-lg border-b border-indigo-800 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="p-2.5 bg-indigo-700/60 rounded-xl border border-indigo-500/30">
+                    <i data-lucide="layout-dashboard" class="w-7 h-7 text-indigo-200"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">PAEET - Painel de Monitoramento Escolar</h1>
+                    <p class="text-xs text-indigo-300">Programa de Acompanhamento das Escolas de Ensino Técnico - URE ITS</p>
+                </div>
+            </div>
+            
+            <div id="fileUploadContainer" class="flex items-center gap-3">
+                <label for="fileInput" class="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 shadow-md hover:shadow-lg">
+                    <i data-lucide="file-up" class="w-4 h-4"></i>
+                    <span>Carregar Planilha (.xlsx)</span>
+                    <input type="file" id="fileInput" accept=".xlsx, .xls" class="hidden">
+                </label>
+                <button id="resetBtn" class="hidden bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Resetar
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+        <!-- Initial Upload Drop Area (Visible when no file is loaded) -->
+        <div id="dropZone" class="border-2 border-dashed border-indigo-300 rounded-2xl p-12 text-center bg-indigo-50/50 hover:bg-indigo-50 transition cursor-pointer max-w-2xl mx-auto my-12">
+            <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="upload-cloud" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-slate-800">Arraste a Planilha PAEET aqui ou clique para selecionar</h3>
+            <p class="text-sm text-slate-500 mt-2">Suporta o arquivo consolidado da sua escola (.xlsx / .xls)</p>
+            <p class="text-xs text-indigo-600 font-medium mt-4 bg-indigo-100/60 py-1 px-3 rounded-full inline-block">
+                Exemplo: MATILDE MARIA CREMM - PAEET
+            </p>
+        </div>
+
+        <!-- Dashboard Body (Hidden until file is loaded) -->
+        <div id="dashboardContent" class="hidden space-y-8">
+
+            <!-- School & Global Filter Bar -->
+            <div class="glass-card rounded-xl p-5 shadow-sm space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+                    <div>
+                        <span class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Unidade Escolar</span>
+                        <h2 id="schoolTitle" class="text-2xl font-bold text-slate-900">Escola Não Identificada</h2>
+                        <p id="courseTitle" class="text-sm text-slate-500 font-medium"></p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span> Dados Carregados
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Filtrar por Turma</label>
+                        <select id="filterTurma" class="w-full bg-white border border-slate-300 rounded-lg text-sm px-3 py-2 text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="ALL">Todas as Turmas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Filtrar por Professor</label>
+                        <select id="filterProfessor" class="w-full bg-white border border-slate-300 rounded-lg text-sm px-3 py-2 text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="ALL">Todos os Professores</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Filtrar por Disciplina</label>
+                        <select id="filterDisciplina" class="w-full bg-white border border-slate-300 rounded-lg text-sm px-3 py-2 text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="ALL">Todas as Disciplinas</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button id="clearFiltersBtn" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-lg transition flex items-center justify-center gap-1">
+                            <i data-lucide="x-circle" class="w-4 h-4"></i> Limpar Filtros
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI Cards Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                
+                <!-- KPI 1: Matrículas e Assiduidade -->
+                <div class="glass-card rounded-xl p-5 shadow-sm border-l-4 border-indigo-600">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase text-slate-500">Matrículas & Frequência</span>
+                        <div class="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
+                            <i data-lucide="users" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <div class="text-2xl font-bold text-slate-900" id="kpiMatriculas">-</div>
+                        <div class="text-xs text-slate-500 mt-1 flex items-center justify-between">
+                            <span>Freq. Média:</span>
+                            <span id="kpiFreqMedia" class="font-bold text-indigo-700">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Alunos em Risco -->
+                <div class="glass-card rounded-xl p-5 shadow-sm border-l-4 border-amber-500">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase text-slate-500">Risco de Frequência</span>
+                        <div class="p-2 bg-amber-50 text-amber-600 rounded-lg">
+                            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <div class="text-2xl font-bold text-amber-600" id="kpiAlunosRisco">-</div>
+                        <div class="text-xs text-slate-500 mt-1">
+                            Alunos com risco de falta nas turmas
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Desempenho Prova Paulista -->
+                <div class="glass-card rounded-xl p-5 shadow-sm border-l-4 border-blue-600">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase text-slate-500">Prova Paulista</span>
+                        <div class="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                            <i data-lucide="file-check" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <div class="text-2xl font-bold text-slate-900" id="kpiProvaPaulista2B">-</div>
+                        <div class="text-xs text-slate-500 mt-1 flex items-center justify-between">
+                            <span>1º Bim: <b id="kpiProvaPaulista1B" class="text-slate-700">-</b></span>
+                            <span id="kpiEvolucaoPP" class="font-semibold text-xs">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Plataforma CMSP & Quizzes -->
+                <div class="glass-card rounded-xl p-5 shadow-sm border-l-4 border-emerald-600">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase text-slate-500">Engajamento Quizzes</span>
+                        <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+                            <i data-lucide="sparkles" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <div class="text-2xl font-bold text-emerald-700" id="kpiRealizacaoQuizzes">-</div>
+                        <div class="text-xs text-slate-500 mt-1 flex items-center justify-between">
+                            <span>Acertos: <b id="kpiAcertosQuizzes" class="text-slate-700">-</b></span>
+                            <span>Correção: <b id="kpiCorrecao" class="text-slate-700">-</b></span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Charts Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                
+                <!-- Chart 1: Prova Paulista por Disciplina -->
+                <div class="glass-card rounded-xl p-6 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="bar-chart-3" class="w-5 h-5 text-indigo-600"></i>
+                            Prova Paulista: Comparativo 1º vs 2º Bimestre
+                        </h3>
+                    </div>
+                    <div class="relative h-72">
+                        <canvas id="chartProvaPaulista"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart 2: CMSP Quizzes & Notas de Atividades -->
+                <div class="glass-card rounded-xl p-6 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="pie-chart" class="w-5 h-5 text-indigo-600"></i>
+                            Engajamento em Quizzes & Nota Média
+                        </h3>
+                    </div>
+                    <div class="relative h-72">
+                        <canvas id="chartQuizzes"></canvas>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Estágios & Metas PAEET Highlight -->
+            <div class="glass-card rounded-xl p-6 shadow-sm border border-indigo-100 bg-gradient-to-br from-white to-indigo-50/30">
+                <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="award" class="w-5 h-5 text-amber-500"></i>
+                            Monitoramento de Estágios & Metas PAEET
+                        </h3>
+                        <p class="text-xs text-slate-500">Indicadores de inserção no mercado de trabalho e cumprimento das metas Ouro/Diamante</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                    <div class="p-4 bg-white rounded-lg border border-slate-200">
+                        <span class="text-xs font-medium text-slate-500 block">Estagiando (1º Semestre)</span>
+                        <span id="kpiEstagio1S" class="text-xl font-bold text-slate-800">0</span>
+                    </div>
+                    <div class="p-4 bg-white rounded-lg border border-slate-200">
+                        <span class="text-xs font-medium text-slate-500 block">Estagiando (2º Semestre)</span>
+                        <span id="kpiEstagio2S" class="text-xl font-bold text-slate-800">0</span>
+                    </div>
+                    <div class="p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                        <span class="text-xs font-medium text-amber-800 block">Meta Estágio Ouro</span>
+                        <span id="kpiMetaOuro" class="text-xl font-bold text-amber-700">-</span>
+                    </div>
+                    <div class="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+                        <span class="text-xs font-medium text-indigo-800 block">Meta Estágio Diamante</span>
+                        <span id="kpiMetaDiamante" class="text-xl font-bold text-indigo-700">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Interactive Data Table -->
+            <div class="glass-card rounded-xl p-6 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="table" class="w-5 h-5 text-indigo-600"></i>
+                        Detalhamento das Disciplinas e Indicadores
+                    </h3>
+                    <input type="text" id="tableSearch" placeholder="Buscar por disciplina ou professor..." class="bg-white border border-slate-300 rounded-lg text-xs px-3 py-2 w-full sm:w-64 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+
+                <div class="overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="w-full text-left text-xs text-slate-700">
+                        <thead class="bg-slate-100 text-slate-700 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-200">
+                            <tr>
+                                <th class="p-3">Turma</th>
+                                <th class="p-3">Disciplina</th>
+                                <th class="p-3">Docente</th>
+                                <th class="p-3 text-center">Matrículas</th>
+                                <th class="p-3 text-center">Freq. %</th>
+                                <th class="p-3 text-center">Risco Falta</th>
+                                <th class="p-3 text-center">Prov. Paul. 1B</th>
+                                <th class="p-3 text-center">Prov. Paul. 2B</th>
+                                <th class="p-3 text-center">Realiz. Quizzes</th>
+                                <th class="p-3 text-center">Acerto Quizzes</th>
+                                <th class="p-3 text-center">Nota Atividades</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-slate-200 bg-white">
+                            <!-- Rows inserted dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // Global Data Store
+        let rawData = [];
+        let filteredData = [];
+        let chart1Instance = null;
+        let chart2Instance = null;
+
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // DOM Elements
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const dashboardContent = document.getElementById('dashboardContent');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // Filters DOM
+        const filterTurma = document.getElementById('filterTurma');
+        const filterProfessor = document.getElementById('filterProfessor');
+        const filterDisciplina = document.getElementById('filterDisciplina');
+        const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+        const tableSearch = document.getElementById('tableSearch');
+
+        // Drag and drop handlers
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('bg-indigo-100/70'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-indigo-100/70'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('bg-indigo-100/70');
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        });
+
+        resetBtn.addEventListener('click', () => {
+            rawData = [];
+            filteredData = [];
+            dashboardContent.classList.add('hidden');
+            dropZone.classList.remove('hidden');
+            resetBtn.classList.add('hidden');
+            fileInput.value = '';
+        });
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                
+                // Convert to JSON
+                const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                parseExcelData(json);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function parseExcelData(rows) {
+            if (!rows || rows.length < 2) {
+                alert('O arquivo selecionado não possui dados suficientes.');
+                return;
+            }
+
+            // Find header row
+            let headerIdx = 0;
+            for (let i = 0; i < Math.min(5, rows.length); i++) {
+                if (rows[i] && rows[i].includes('Escola') || rows[i].includes('Turma') || rows[i].includes('Disciplinas')) {
+                    headerIdx = i;
+                    break;
+                }
+            }
+
+            const headers = rows[headerIdx].map(h => String(h || '').trim());
+            const dataRows = rows.slice(headerIdx + 1);
+
+            // Column Indexes Mapping
+            const colMap = {
+                escola: headers.findIndex(h => h.toLowerCase().includes('escola')),
+                curso: headers.findIndex(h => h.toLowerCase().includes('curso')),
+                turma: headers.findIndex(h => h.toLowerCase().includes('turma')),
+                matriculas: headers.findIndex(h => h.toLowerCase().includes('matrícula') || h.toLowerCase().includes('matricula')),
+                disciplinas: headers.findIndex(h => h.toLowerCase().includes('disciplina')),
+                professor: headers.findIndex(h => h.toLowerCase().includes('professor')),
+                alunoPresente: headers.findIndex(h => h.toLowerCase().includes('presente')),
+                riscoFalta: headers.findIndex(h => h.toLowerCase().includes('risco')),
+                pp1b: headers.findIndex(h => h.toLowerCase().includes('1º bimestre') || h.toLowerCase().includes('1b')),
+                pp2b: headers.findIndex(h => h.toLowerCase().includes('2º bimestre') || h.toLowerCase().includes('2b')),
+                pp3b: headers.findIndex(h => h.toLowerCase().includes('3º bimestre') || h.toLowerCase().includes('3b')),
+                saresp: headers.findIndex(h => h.toLowerCase().includes('saresp')),
+                realizQuizzes: headers.findIndex(h => h.toLowerCase().includes('realização') || h.toLowerCase().includes('realizacao')),
+                acertoQuizzes: headers.findIndex(h => h.toLowerCase().includes('acertos quizzes') || h.toLowerCase().includes('acerto')),
+                correcao: headers.findIndex(h => h.toLowerCase().includes('correção') || h.toLowerCase().includes('correcao')),
+                notaAtividades: headers.findIndex(h => h.toLowerCase().includes('nota média') || h.toLowerCase().includes('nota media')),
+                estagio1s: headers.findIndex(h => h.toLowerCase().includes('estagiando 1º')),
+                estagio2s: headers.findIndex(h => h.toLowerCase().includes('estagiando 2º')),
+                metaOuro: headers.findIndex(h => h.toLowerCase().includes('ouro')),
+                metaDiamante: headers.findIndex(h => h.toLowerCase().includes('diamante')),
+            };
+
+            rawData = dataRows.filter(r => r && r[colMap.disciplinas]).map(r => {
+                return {
+                    escola: r[colMap.escola] || 'Não informada',
+                    curso: r[colMap.curso] || '-',
+                    turma: r[colMap.turma] || '-',
+                    matriculas: parseFloat(r[colMap.matriculas]) || 0,
+                    disciplina: r[colMap.disciplinas] || '-',
+                    professor: r[colMap.professor] || '-',
+                    alunoPresente: parseFloat(r[colMap.alunoPresente]) || 0,
+                    riscoFalta: parseFloat(r[colMap.riscoFalta]) || 0,
+                    pp1b: parseFloat(r[colMap.pp1b]) || 0,
+                    pp2b: parseFloat(r[colMap.pp2b]) || 0,
+                    pp3b: parseFloat(r[colMap.pp3b]) || 0,
+                    realizQuizzes: parseFloat(r[colMap.realizQuizzes]) || 0,
+                    acertoQuizzes: parseFloat(r[colMap.acertoQuizzes]) || 0,
+                    correcao: parseFloat(r[colMap.correcao]) || 0,
+                    notaAtividades: parseFloat(r[colMap.notaAtividades]) || 0,
+                    estagio1s: parseFloat(r[colMap.estagio1s]) || 0,
+                    estagio2s: parseFloat(r[colMap.estagio2s]) || 0,
+                    metaOuro: parseFloat(r[colMap.metaOuro]) || 0,
+                    metaDiamante: parseFloat(r[colMap.metaDiamante]) || 0,
+                };
+            });
+
+            if (rawData.length === 0) {
+                alert('Nenhum dado válido de disciplina foi encontrado no arquivo.');
+                return;
+            }
+
+            // Populate School Header
+            document.getElementById('schoolTitle').innerText = rawData[0].escola;
+            document.getElementById('courseTitle').innerText = `Curso: ${rawData[0].curso}`;
+
+            // Populate Filter Selects
+            populateFilterSelects();
+
+            // Reveal Dashboard
+            dropZone.classList.add('hidden');
+            dashboardContent.classList.remove('hidden');
+            resetBtn.classList.remove('hidden');
+
+            filteredData = [...rawData];
+            updateDashboard();
+        }
+
+        function populateFilterSelects() {
+            const turmas = [...new Set(rawData.map(d => d.turma))].filter(Boolean);
+            const professores = [...new Set(rawData.map(d => d.professor))].filter(Boolean);
+            const disciplinas = [...new Set(rawData.map(d => d.disciplina))].filter(Boolean);
+
+            filterTurma.innerHTML = '<option value="ALL">Todas as Turmas</option>' + turmas.map(t => `<option value="${t}">${t}</option>`).join('');
+            filterProfessor.innerHTML = '<option value="ALL">Todos os Professores</option>' + professores.map(p => `<option value="${p}">${p}</option>`).join('');
+            filterDisciplina.innerHTML = '<option value="ALL">Todas as Disciplinas</option>' + disciplinas.map(d => `<option value="${d}">${d}</option>`).join('');
+
+            filterTurma.onchange = applyFilters;
+            filterProfessor.onchange = applyFilters;
+            filterDisciplina.onchange = applyFilters;
+            tableSearch.oninput = applyFilters;
+            clearFiltersBtn.onclick = () => {
+                filterTurma.value = 'ALL';
+                filterProfessor.value = 'ALL';
+                filterDisciplina.value = 'ALL';
+                tableSearch.value = '';
+                applyFilters();
+            };
+        }
+
+        function applyFilters() {
+            const turmaVal = filterTurma.value;
+            const profVal = filterProfessor.value;
+            const discVal = filterDisciplina.value;
+            const searchVal = tableSearch.value.toLowerCase().trim();
+
+            filteredData = rawData.filter(d => {
+                const matchTurma = turmaVal === 'ALL' || d.turma === turmaVal;
+                const matchProf = profVal === 'ALL' || d.professor === profVal;
+                const matchDisc = discVal === 'ALL' || d.disciplina === discVal;
+                const matchSearch = !searchVal || 
+                    d.disciplina.toLowerCase().includes(searchVal) || 
+                    d.professor.toLowerCase().includes(searchVal) ||
+                    d.turma.toLowerCase().includes(searchVal);
+
+                return matchTurma && matchProf && matchDisc && matchSearch;
+            });
+
+            updateDashboard();
+        }
+
+        function updateDashboard() {
+            updateKPIs();
+            renderCharts();
+            renderTable();
+        }
+
+        function formatPercent(val) {
+            if (val === 0 || isNaN(val)) return '-';
+            return (val * 100).toFixed(1) + '%';
+        }
+
+        function formatNumber(val, decimals = 1) {
+            if (isNaN(val) || val === 0) return '0';
+            return val.toFixed(decimals);
+        }
+
+        function updateKPIs() {
+            if (filteredData.length === 0) return;
+
+            // Unique turmas for matriculas sum
+            const turmasMap = {};
+            filteredData.forEach(d => {
+                if (!turmasMap[d.turma]) {
+                    turmasMap[d.turma] = {
+                        matriculas: d.matriculas,
+                        freq: d.alunoPresente,
+                        risco: d.riscoFalta
+                    };
+                }
+            });
+
+            const uniqueTurmas = Object.values(turmasMap);
+            const totalMatriculas = uniqueTurmas.reduce((acc, curr) => acc + curr.matriculas, 0);
+            const avgFreq = uniqueTurmas.reduce((acc, curr) => acc + curr.freq, 0) / (uniqueTurmas.length || 1);
+            const totalRisco = uniqueTurmas.reduce((acc, curr) => acc + curr.risco, 0);
+
+            // Prova Paulista Averages
+            const avgPP1B = filteredData.reduce((acc, d) => acc + d.pp1b, 0) / filteredData.length;
+            const avgPP2B = filteredData.reduce((acc, d) => acc + d.pp2b, 0) / filteredData.length;
+            const evoluPP = avgPP2B - avgPP1B;
+
+            // Quizzes & CMSP Averages
+            const avgRealizQuizzes = filteredData.reduce((acc, d) => acc + d.realizQuizzes, 0) / filteredData.length;
+            const avgAcertoQuizzes = filteredData.reduce((acc, d) => acc + d.acertoQuizzes, 0) / filteredData.length;
+            const avgCorrecao = filteredData.reduce((acc, d) => acc + d.correcao, 0) / filteredData.length;
+
+            // Estágios & Metas
+            const totalEstagio1S = filteredData.reduce((acc, d) => acc + d.estagio1s, 0);
+            const totalEstagio2S = filteredData.reduce((acc, d) => acc + d.estagio2s, 0);
+            const metaOuroMax = Math.max(...filteredData.map(d => d.metaOuro));
+            const metaDiamanteMax = Math.max(...filteredData.map(d => d.metaDiamante));
+
+            // DOM Updates
+            document.getElementById('kpiMatriculas').innerText = totalMatriculas > 0 ? `${totalMatriculas} Alunos` : '-';
+            document.getElementById('kpiFreqMedia').innerText = formatPercent(avgFreq);
+            document.getElementById('kpiAlunosRisco').innerText = `${totalRisco} Aluno(s)`;
+            
+            document.getElementById('kpiProvaPaulista1B').innerText = formatPercent(avgPP1B);
+            document.getElementById('kpiProvaPaulista2B').innerText = formatPercent(avgPP2B);
+            
+            const kpiEvol = document.getElementById('kpiEvolucaoPP');
+            if (evoluPP > 0) {
+                kpiEvol.className = 'font-bold text-xs text-emerald-600';
+                kpiEvol.innerText = `+${(evoluPP * 100).toFixed(1)}% ▲`;
+            } else if (evoluPP < 0) {
+                kpiEvol.className = 'font-bold text-xs text-rose-600';
+                kpiEvol.innerText = `${(evoluPP * 100).toFixed(1)}% ▼`;
+            } else {
+                kpiEvol.className = 'font-semibold text-xs text-slate-500';
+                kpiEvol.innerText = '0%';
+            }
+
+            document.getElementById('kpiRealizacaoQuizzes').innerText = formatPercent(avgRealizQuizzes);
+            document.getElementById('kpiAcertosQuizzes').innerText = formatPercent(avgAcertoQuizzes);
+            document.getElementById('kpiCorrecao').innerText = formatPercent(avgCorrecao);
+
+            document.getElementById('kpiEstagio1S').innerText = totalEstagio1S;
+            document.getElementById('kpiEstagio2S').innerText = totalEstagio2S;
+            document.getElementById('kpiMetaOuro').innerText = metaOuroMax > 0 ? metaOuroMax.toFixed(1) : '-';
+            document.getElementById('kpiMetaDiamante').innerText = metaDiamanteMax > 0 ? metaDiamanteMax.toFixed(1) : '-';
+        }
+
+        function renderCharts() {
+            // Chart 1: Prova Paulista 1B vs 2B por Disciplina
+            const labels = filteredData.map(d => d.disciplina.length > 20 ? d.disciplina.substring(0, 18) + '...' : d.disciplina);
+            const pp1bData = filteredData.map(d => (d.pp1b * 100).toFixed(1));
+            const pp2bData = filteredData.map(d => (d.pp2b * 100).toFixed(1));
+
+            if (chart1Instance) chart1Instance.destroy();
+            const ctx1 = document.getElementById('chartProvaPaulista').getContext('2d');
+            chart1Instance = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '1º Bimestre (%)',
+                            data: pp1bData,
+                            backgroundColor: 'rgba(99, 102, 241, 0.7)',
+                            borderColor: 'rgb(99, 102, 241)',
+                            borderWidth: 1,
+                            borderRadius: 4
+                        },
+                        {
+                            label: '2º Bimestre (%)',
+                            data: pp2bData,
+                            backgroundColor: 'rgba(16, 185, 129, 0.7)',
+                            borderColor: 'rgb(16, 185, 129)',
+                            borderWidth: 1,
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { callback: v => v + '%' }
+                        },
+                        x: {
+                            ticks: { font: { size: 10 } }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'top' }
+                    }
+                }
+            });
+
+            // Chart 2: CMSP Quizzes & Nota Média Atividades
+            const realizData = filteredData.map(d => (d.realizQuizzes * 100).toFixed(1));
+            const acertoData = filteredData.map(d => (d.acertoQuizzes * 100).toFixed(1));
+            const notaData = filteredData.map(d => d.notaAtividades);
+
+            if (chart2Instance) chart2Instance.destroy();
+            const ctx2 = document.getElementById('chartQuizzes').getContext('2d');
+            chart2Instance = new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '% Realização Quizzes',
+                            data: realizData,
+                            borderColor: 'rgb(79, 70, 229)',
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: '% Acertos Quizzes',
+                            data: acertoData,
+                            borderColor: 'rgb(14, 165, 233)',
+                            backgroundColor: 'transparent',
+                            borderDash: [5, 5],
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { callback: v => v + '%' }
+                        },
+                        x: {
+                            ticks: { font: { size: 10 } }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'top' }
+                    }
+                }
+            });
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            if (filteredData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="11" class="p-4 text-center text-slate-400">Nenhum registro encontrado.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filteredData.map(d => {
+                const freqBadge = d.alunoPresente >= 0.85 ? 
+                    `<span class="bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded">${formatPercent(d.alunoPresente)}</span>` : 
+                    `<span class="bg-amber-100 text-amber-800 font-semibold px-2 py-0.5 rounded">${formatPercent(d.alunoPresente)}</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+                        <td class="p-3 font-semibold text-slate-900">${d.turma}</td>
+                        <td class="p-3 font-medium text-slate-800">${d.disciplina}</td>
+                        <td class="p-3 text-slate-600">${d.professor}</td>
+                        <td class="p-3 text-center font-medium">${d.matriculas}</td>
+                        <td class="p-3 text-center">${freqBadge}</td>
+                        <td class="p-3 text-center font-semibold ${d.riscoFalta > 0 ? 'text-amber-600' : 'text-slate-400'}">${d.riscoFalta}</td>
+                        <td class="p-3 text-center font-medium text-slate-700">${formatPercent(d.pp1b)}</td>
+                        <td class="p-3 text-center font-medium text-emerald-700">${formatPercent(d.pp2b)}</td>
+                        <td class="p-3 text-center text-slate-600">${formatPercent(d.realizQuizzes)}</td>
+                        <td class="p-3 text-center text-slate-600">${formatPercent(d.acertoQuizzes)}</td>
+                        <td class="p-3 text-center font-bold text-indigo-700">${d.notaAtividades > 0 ? d.notaAtividades.toFixed(2) : '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
